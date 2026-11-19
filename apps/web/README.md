@@ -29,6 +29,7 @@ touch env/.env.local
 | `AUTH0_CLIENT_SECRET` | Auth0 の Application の Client Secret                               |
 | `AUTH0_SECRET`        | セッション cookie の暗号鍵。`openssl rand -hex 32` の出力           |
 | `AUTH0_AUDIENCE`      | Auth0 の APIs に登録した API の Identifier。API を呼ぶ処理で必要になる |
+| `API_BASE_URL`        | `http://127.0.0.1:8000`。API のベースURL。サーバー側からのみ参照する |
 
 ## Auth0 の Application 設定
 
@@ -37,7 +38,9 @@ Auth0 の Application → Settings に登録する。完全一致で照合され
 | 項目                  | 値                                        |
 | --------------------- | ----------------------------------------- |
 | Allowed Callback URLs | `http://localhost:3000/api/auth/callback` |
-| Allowed Logout URLs   | `http://localhost:3000/auth/login`        |
+| Allowed Logout URLs   | `http://localhost:3000/auth/login`, `http://localhost:3000/auth/error?reason=user_sync_failed` |
+
+2つ目のログアウト URL は、ログイン時のユーザー登録（`PUT /me`）に失敗したとき、セッションを破棄してエラー画面に戻すために使う。クエリ込みの完全一致で照合されるため、そのまま登録する。
 | Allowed Web Origins   | `http://localhost:3000`                   |
 
 SDK のルートは `src/lib/auth0.ts` の `routes` で `/api/auth/*` に設定している。パスを変えたら上の表も合わせる。
