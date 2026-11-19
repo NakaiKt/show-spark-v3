@@ -29,6 +29,7 @@ WSL2 で Docker Desktop を使う場合は、Settings → Resources → WSL Inte
 | API のユニットテスト         | Python 環境       |
 | API の統合テスト             | DB ＋ Python 環境 |
 | API の起動                   | DB ＋ Python 環境 |
+| API の型の生成               | Python 環境       |
 | Web の起動                   | Web の依存関係    |
 | ログインの動作確認           | DB ＋ API ＋ Web  |
 
@@ -158,6 +159,25 @@ http://127.0.0.1:8000 で待ち受ける。コード変更で自動リロード�
 | `npm run test:api:cov`         | 全テストとカバレッジ | 必要 |
 
 統合テストが作る行は `sub` が `google-oauth2|test-` で始まるものだけで、各テストの前後に削除される。
+
+## 型を生成する
+
+API のパス・リクエスト・レスポンス・スキーマ（`schemas/` の Pydantic モデル）を変えたら実行し、生成物をコミットする。Web はこの型を参照するため、実行しないと Web 側の型が古いまま残る。
+
+```bash
+npm run gen:api-types
+```
+
+| 生成物                              | 内容                                       |
+| ----------------------------------- | ------------------------------------------ |
+| `packages/api-types/openapi.json`   | API の OpenAPI 仕様                        |
+| `packages/api-types/schema.d.ts`    | `openapi.json` から生成した TypeScript の型 |
+
+API サーバーと DB は起動不要。
+
+生成物は手で編集しない。次の生成で上書きされる。
+
+コマンドが失敗すると `openapi.json` が空になる。エラーを直して再実行すれば戻る。コミット前に `git diff packages/api-types` で中身を確認する。
 
 ## 環境変数
 
@@ -301,6 +321,7 @@ npm run local:web
 | 症状                                                            | 対処                                                     |
 | --------------------------------------------------------------- | -------------------------------------------------------- |
 | `venv/bin/python: No such file or directory`                    | API の初回セットアップを実行する                         |
+| `gen:api-types` が `No module named 'app'` で止まる             | `package.json` の `gen:api-types` に `PYTHONPATH=src` があるか確認する |
 | テストが「DBに接続できません」で止まる                          | `npm run local:db`                                       |
 | `relation "app_user" does not exist`                            | `npm run db:migrate`                                     |
 | `/health` が 503 を返す                                         | `npm run local:db`                                       |
