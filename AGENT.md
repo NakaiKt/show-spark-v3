@@ -29,7 +29,8 @@ show-spark-v3/
 │   │   │   │   ├── sort/
 │   │   │   │   ├── sync/
 │   │   │   │   └── weekday/
-│   │   │   ├── lib/             # api-client.ts / auth.ts
+│   │   │   ├── lib/             # api-client.ts / auth0.ts
+│   │   │   │   └── api/         # API 呼び出し。リソースごとに1ファイル（me.ts / seasons.ts …）
 │   │   │   └── styles/fonts/    # 日本語Webフォント（同一オリジン配信）
 │   │   └── e2e/                 # Playwright
 │   │
@@ -80,6 +81,14 @@ Lambda は1関数にまとめる。HTTP API の `$default` ルートから Mangu
   - `weekday/` — 曜日と時刻の整形。
 - **components/board/**, **detail/** は表示と操作のみ。判断ロジックは features に置く。
 - **components/ui/** は shadcn/ui の生成物。手で直さず、必要ならラッパを作る。
+- **lib/api-client.ts** は、生成した型（`packages/api-types`）付きのクライアントを作り、アクセストークンを Authorization ヘッダに載せるだけの薄いラッパ。エンドポイントの知識を持たせない。トークンはリクエストごとにセッションから自動で取得する。
+- **lib/api/** に API の呼び出しを置く。API のリソースごとに1ファイル（`me.ts` / `seasons.ts` …）。
+  - ページ・コンポーネント・`auth0.ts` から `createApiClient` を直接呼ばない。必ず `lib/api/` の関数を経由する。
+  - ステータスコードの解釈（404 を `null` にする等）はここで行い、呼び出し側には意味のある戻り値か例外だけを返す。
+  - トークンは扱わない。`createApiClient()` が自動で付ける。セッション切れは `AccessTokenError` として呼び出し側へ伝わるので、ページ側でログイン画面へ戻す。
+  - 例外はログイン直後の `onCallback` から呼ぶ `syncMe` だけ。まだ cookie にセッションが無く自動取得できないため、`createApiClient({ accessToken })` でトークンを明示する。
+  - アクセストークンをブラウザに渡さないため、`server-only` を付けてサーバー側専用にする。
+  - レスポンスの型は生成物から取り出して export し、表示側はそれを使う。型を手書きしない。
 - ソートはクライアント側で行う。ポーリング結果と同じ関数で並べ替えたほうが同期時の整合が取りやすい（30件規模なので性能上の問題はない）。
 
 ---

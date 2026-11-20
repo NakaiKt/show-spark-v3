@@ -2,7 +2,7 @@ import { AuthorizationError } from "@auth0/nextjs-auth0/errors";
 import { Auth0Client } from "@auth0/nextjs-auth0/server";
 import type { SessionData } from "@auth0/nextjs-auth0/types";
 import { NextResponse } from "next/server";
-import { createApiClient } from "@/lib/api-client";
+import { syncMe } from "@/lib/api/me";
 
 /** ログイン後の規定パス */
 export const HOME_PATH = "/apps";
@@ -27,15 +27,10 @@ async function syncUser(session: SessionData | null): Promise<boolean> {
   }
 
   try {
-    const { response } = await createApiClient(token).PUT("/me");
-    if (!response.ok) {
-      console.error(
-        `[auth0] PUT /me が失敗しました（status: ${response.status}）`,
-      );
-    }
-    return response.ok;
+    await syncMe(token);
+    return true;
   } catch (error: unknown) {
-    console.error("[auth0] PUT /me を呼べませんでした", error);
+    console.error("[auth0] ユーザー情報を同期できませんでした", error);
     return false;
   }
 }
