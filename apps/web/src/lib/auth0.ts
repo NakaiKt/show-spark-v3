@@ -1,24 +1,21 @@
 import { AuthorizationError } from "@auth0/nextjs-auth0/errors";
 import { Auth0Client } from "@auth0/nextjs-auth0/server";
-import type { SessionData } from "@auth0/nextjs-auth0/types";
+import type { OnCallbackHook, SessionData } from "@auth0/nextjs-auth0/types";
 import { NextResponse } from "next/server";
 import { syncMe } from "@/lib/api/me";
 
-/** ログイン後の規定パス */
+/** ログイン後の遷移先 */
 export const HOME_PATH = "/apps";
-/** ログイン前の規定パス */
+/** 未ログイン時の遷移先 */
 export const LOGIN_PATH = "/auth/login";
 
 export const SDK_LOGIN_PATH = "/api/auth/login";
 export const SDK_LOGOUT_PATH = "/api/auth/logout";
 
-/** ログイン時のユーザー同期（PUT /me）に失敗したときの /auth/error の reason */
+/** PUT /me 失敗時の /auth/error の reason */
 export const USER_SYNC_FAILED = "user_sync_failed";
 
-/**
- * ログイン成立時に PUT /me を呼び、app_user を作成・更新する。
- * 成功したら true、失敗したら原因をサーバーログに残して false を返す。
- */
+/** 失敗したら原因をログに残して false */
 async function syncUser(session: SessionData | null): Promise<boolean> {
   const token = session?.tokenSet.accessToken;
   if (!token) {
@@ -36,10 +33,9 @@ async function syncUser(session: SessionData | null): Promise<boolean> {
 }
 
 /**
- * ユーザー同期に失敗したときの応答。
- * SDK は onCallback の戻り値にもセッション cookie を付けるため、/auth/error へ直接飛ばすと
- * 「ログイン済みだが app_user が無い」状態が残る。ログアウトを経由してセッションを捨ててから戻す。
- * returnTo は Auth0 の Allowed Logout URLs にクエリ込みで完全一致登録が必要。
+ * SDK は onCallback の戻り値にもセッション cookie を付ける
+ * /auth/error へ直接飛ばすと app_user の無いセッションが残るため、ログアウトを経由する
+ * returnTo はクエリ込みで Allowed Logout URLs への登録が必要
  */
 function buildSyncFailedResponse(base: string): NextResponse {
   const errorUrl = new URL("/auth/error", base);
@@ -50,6 +46,30 @@ function buildSyncFailedResponse(base: string): NextResponse {
   return NextResponse.redirect(logoutUrl);
 }
 
+/** テストから直接呼べるよう、Auth0Client の設定から切り出している */
+export const handleCallback: OnCallbackHook = async (error, ctx, session) => {
+  const base = ctx.appBaseUrl ?? process.env.APP_BASE_URL!;
+
+  if (error) {
+    const url = new URL("/auth/error", base);
+    // Action の deny は理由が description に入る
+    const reason =
+      error instanceof AuthorizationError ? error.cause.message : error.code;
+    url.searchParams.set("reason", reason ?? "unknown");
+    return NextResponse.redirect(url);
+  }
+
+  // app_user が無いと GET /me が 404 になるため、ログイン失敗として扱う
+  if (!(await syncUser(session))) {
+    return buildSyncFailedResponse(base);
+  }
+
+  return NextResponse.redirect(new URL(ctx.returnTo ?? HOME_PATH, base));
+};
+
+/** 期限切れ直前のトークンを送って API に 401 を返されないよう、早めに更新する */
+const TOKEN_REFRESH_BUFFER_SECONDS = 60;
+
 export const auth0 = new Auth0Client({
   routes: {
     login: SDK_LOGIN_PATH,
@@ -57,43 +77,26 @@ export const auth0 = new Auth0Client({
     callback: "/api/auth/callback",
     backChannelLogout: "/api/auth/backchannel-logout",
     profile: "/api/auth/profile",
-    accessToken: "/api/auth/access-token",
   },
+  // 既定で有効な access-token ルートはトークンを JSON で返し、ブラウザに渡してしまう
+  enableAccessTokenEndpoint: false,
+  tokenRefreshBuffer: TOKEN_REFRESH_BUFFER_SECONDS,
 
   authorizationParameters: {
-    // audience を設定してアクセストークンをJWTにする
+    // アクセストークンを JWT にする
     audience: process.env.AUTH0_AUDIENCE,
-    // Universal Login の IdP 選択を飛ばして Google へ直行する
+    // IdP の選択を飛ばして Google へ直行する
     connection: "google-oauth2",
-    // 既定値と同じだが、offline_access を落とすと再ログインを強いられるため明示する
+    // 既定値だが、offline_access を外すとリフレッシュトークンが発行されないため明示する
     scope: "openid profile email offline_access",
   },
 
-  async onCallback(error, ctx, session) {
-    const base = ctx.appBaseUrl ?? process.env.APP_BASE_URL!;
-
-    if (error) {
-      const url = new URL("/auth/error", base);
-      // Action の deny は access_denied + description に理由が入る
-      const reason =
-        error instanceof AuthorizationError ? error.cause.message : error.code;
-      url.searchParams.set("reason", reason ?? "unknown");
-      return NextResponse.redirect(url);
-    }
-
-    // app_user が無いまま進むと GET /me が 404 になるため、同期できなければログイン失敗扱いにする
-    if (!(await syncUser(session))) {
-      return buildSyncFailedResponse(base);
-    }
-
-    return NextResponse.redirect(new URL(ctx.returnTo ?? HOME_PATH, base));
-  },
+  onCallback: handleCallback,
 });
 
 /**
- * ログアウト後にログイン画面へ戻す絶対URL。
- * SDK が post_logout_redirect_uri にそのまま渡すため絶対URLである必要があり、
- * かつ Auth0 の Allowed Logout URLs に完全一致で登録されていなければならない。
+ * SDK が post_logout_redirect_uri にそのまま渡すため絶対 URL にする
+ * Allowed Logout URLs に完全一致で登録が必要
  */
 export function buildLogoutReturnTo(): string {
   const base = process.env.APP_BASE_URL;

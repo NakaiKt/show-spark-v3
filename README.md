@@ -31,6 +31,7 @@ WSL2 で Docker Desktop を使う場合は、Settings → Resources → WSL Inte
 | API の起動                   | DB ＋ Python 環境 |
 | API の型の生成               | Python 環境       |
 | Web の起動                   | Web の依存関係    |
+| Web のテスト                 | Web の依存関係    |
 | ログインの動作確認           | DB ＋ API ＋ Web  |
 
 ---
@@ -157,6 +158,8 @@ http://127.0.0.1:8000 で待ち受ける。コード変更で自動リロード�
 | `npm run test:api:integration` | 統合テストのみ       | 必要 |
 | `npm run test:api`             | 全テスト             | 必要 |
 | `npm run test:api:cov`         | 全テストとカバレッジ | 必要 |
+| `npm run test:web`             | Web の全テスト       | 不要 |
+| `npm run test:web:cov`         | Web の全テストとカバレッジ。70% を下回ると失敗する | 不要 |
 
 統合テストが作る行は `sub` が `google-oauth2|test-` で始まるものだけで、各テストの前後に削除される。
 

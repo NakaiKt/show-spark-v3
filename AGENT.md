@@ -104,6 +104,12 @@ Lambda は1関数にまとめる。HTTP API の `$default` ルートから Mangu
   - 例外はログイン直後の `onCallback` から呼ぶ `syncMe` だけ。まだ cookie にセッションが無く自動取得できないため、`createApiClient({ accessToken })` でトークンを明示する。
   - アクセストークンをブラウザに渡さないため、`server-only` を付けてサーバー側専用にする。
   - レスポンスの型は生成物から取り出して export し、表示側はそれを使う。型を手書きしない。
+- **テストは対象と同じディレクトリに `<名前>.test.ts(x)` で置く**（Vitest）。見本は `lib/api/me.test.ts`・`proxy.test.ts`・`lib/auth0.test.ts`・`components/api-failure.test.tsx`。
+  - `lib/api/<リソース>.ts` は、`fetch` を `vi.stubGlobal` で、トークン取得を `vi.spyOn(auth0, "getAccessToken")` で差し替える。成功・404 などの意味のある戻り値・401・4xx・5xx・タイムアウト・通信失敗を並べ、`ApiError` の `kind` を確かめる。
+  - 依存するモジュールの結果だけを決めたいときは `vi.mock` でモジュールごと差し替える。
+  - `async` の Server Component は Vitest で描画できない。表示の分岐は同期のコンポーネント（`ApiFailure` など）に切り出してテストし、`*-section.tsx` 自体は E2E で確かめる。
+  - DOM を使うテストはファイル先頭に `// @vitest-environment jsdom` を書く。既定は `node`。
+  - `server-only` は `vitest.config.mts` で空モジュールに差し替えている。`auth0.ts` は import 時に環境変数を読むため、ダミーの値も同じファイルで渡している。
 - ソートはクライアント側で行う。ポーリング結果と同じ関数で並べ替えたほうが同期時の整合が取りやすい（30件規模なので性能上の問題はない）。
 
 ---

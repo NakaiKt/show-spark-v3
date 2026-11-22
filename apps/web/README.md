@@ -64,6 +64,9 @@ http://localhost:3000 で待ち受ける。コード変更で自動リロード�
 | `npm run start`  | 本番ビルドを起動                               |
 | `npm run lint`   | Biome でリントとフォーマットを検査する         |
 | `npm run format` | Biome でフォーマットを適用する                 |
+| `npm test`       | Vitest で全テストを1回実行する                 |
+| `npm run test:watch` | 変更を監視してテストを実行し直す           |
+| `npm run test:coverage` | カバレッジ付きで実行する。70% を下回ると失敗する |
 
 ## つまずいたら
 
