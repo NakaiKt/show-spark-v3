@@ -22,6 +22,7 @@ show-spark-v3/
 │   │   │   │   └── seasons/[slug]/      # slug は 2026-autumn 形式
 │   │   │   ├── components/
 │   │   │   │   ├── ui/          # shadcn/ui の生成物。直接編集しない
+│   │   │   │   ├── me/          # me-section.tsx（取得）/ me-profile.tsx（表示＋スケルトン）
 │   │   │   │   ├── board/       # Kanban / Column / AnimeCard / SizeSwitcher
 │   │   │   │   ├── detail/      # DetailModal（自動保存）
 │   │   │   │   └── export/      # PngPreview。このDOMがそのまま出力画像になる
@@ -81,11 +82,21 @@ Lambda は1関数にまとめる。HTTP API の `$default` ルートから Mangu
   - `weekday/` — 曜日と時刻の整形。
 - **components/board/**, **detail/** は表示と操作のみ。判断ロジックは features に置く。
 - **components/ui/** は shadcn/ui の生成物。手で直さず、必要ならラッパを作る。
+  - `npx shadcn add` が `cn` の import を `"cn"` と誤って書き、無関係の npm パッケージ `cn` を依存に追加したことがある。追加後は `git diff package.json` を確認し、import を `@/lib/utils` に直す。
+- **データの取得は、そのデータを使うコンポーネントの中で行う。** ページで取得して props でバケツリレーしない。ページの責務はレイアウト（何をどこに置くか）だけ。
+  - 取得する側と表示する側を分ける。同じデータを扱うものは `components/<データ名>/` にまとめる（例: `components/me/`）。
+    - `<名前>-section.tsx` — 取得する側。`lib/api/` を呼び、読み込み中（`<Suspense>`）・空・エラー・セッション切れの扱いをここで完結させる。ページは置くだけで使える。
+    - `<名前>.tsx` — 表示する側。データは props でのみ受け取り、取得処理を持たない。取得元がサーバー（今）でもクライアントの hooks（ポーリングする画面）でも同じ部品を使えるようにするため。
+  - 同じリクエスト内で複数のコンポーネントが同じデータを取得する場合は、`lib/api/` の関数を React の `cache()` で包んで1回にまとめる。そのためにページへ取得を寄せない。
+- **スケルトンは、対応するコンポーネントと同じファイルに置く**（`MeProfile` と `MeProfileSkeleton` など）。
+  - 寸法（アイコンサイズ・文字サイズ・余白）は定数で共有し、スケルトン側で数値を直書きしない。片方だけ変えると、読み込み完了時に表示がガタつく。
+  - テキスト行のスケルトンは、本体と同じ文字サイズのクラスを当てて高さを `h-[1lh]` にする。
+  - 1つのコンポーネントで「データが無ければスケルトン」と兼ねない。読み込み中とデータ無しの区別が曖昧になる。
 - **lib/api-client.ts** は、生成した型（`packages/api-types`）付きのクライアントを作り、アクセストークンを Authorization ヘッダに載せるだけの薄いラッパ。エンドポイントの知識を持たせない。トークンはリクエストごとにセッションから自動で取得する。
 - **lib/api/** に API の呼び出しを置く。API のリソースごとに1ファイル（`me.ts` / `seasons.ts` …）。
   - ページ・コンポーネント・`auth0.ts` から `createApiClient` を直接呼ばない。必ず `lib/api/` の関数を経由する。
   - ステータスコードの解釈（404 を `null` にする等）はここで行い、呼び出し側には意味のある戻り値か例外だけを返す。
-  - トークンは扱わない。`createApiClient()` が自動で付ける。セッション切れは `AccessTokenError` として呼び出し側へ伝わるので、ページ側でログイン画面へ戻す。
+  - トークンは扱わない。`createApiClient()` が自動で付ける。セッション切れは `AccessTokenError` として呼び出し側へ伝わるので、取得する側（`*-section.tsx`）でログイン画面へ戻す。
   - 例外はログイン直後の `onCallback` から呼ぶ `syncMe` だけ。まだ cookie にセッションが無く自動取得できないため、`createApiClient({ accessToken })` でトークンを明示する。
   - アクセストークンをブラウザに渡さないため、`server-only` を付けてサーバー側専用にする。
   - レスポンスの型は生成物から取り出して export し、表示側はそれを使う。型を手書きしない。
