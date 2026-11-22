@@ -5,8 +5,8 @@ type Props = { searchParams: Promise<{ returnTo?: string }> };
 export default async function LoginPage({ searchParams }: Props) {
   const { returnTo } = await searchParams;
 
-  // returnTo は SDK 側で toSafeRedirect により検証されるため、
-  // ここではそのまま渡してよい（オープンリダイレクトにならない）
+  // returnTo は SDK が toSafeRedirect で検証する
+  // そのまま渡してもオープンリダイレクトにならない
   const href = `${SDK_LOGIN_PATH}?returnTo=${encodeURIComponent(returnTo ?? HOME_PATH)}`;
 
   return (

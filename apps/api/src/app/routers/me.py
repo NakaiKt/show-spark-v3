@@ -9,7 +9,7 @@ from app.services import user
 
 router = APIRouter()
 
-# 認証済みのクレーム。Depends を引数の既定値に書かず、型として宣言する
+# 認証済みのクレーム
 Claims = Annotated[dict, Depends(current_claims)]
 
 ERROR_401 = {401: {"model": ErrorResponse, "description": "トークン または sub が無い"}}

@@ -7,11 +7,9 @@ _pool: asyncpg.Pool | None = None
 
 async def get_pool() -> asyncpg.Pool:
     """
-    asyncioで非同期に接続を管理するためのPoolを取得する
-    接続先はsettings.database_urlで設定されているDB
-
-    Returns:
-        asyncpg.Pool: 非同期に接続を管理するためのPool
+    接続プールを返す
+    初回の呼び出しで作成し、以降は使い回す（Lambda のコンテナ再利用を前提）
+    statement_cache_size=0 は Neon Pooler（PgBouncer の transaction mode）で prepared statement が使えないため
 
     Raises:
         OSError: DB に到達できない（接続拒否、名前解決の失敗など）
@@ -27,9 +25,6 @@ async def get_pool() -> asyncpg.Pool:
 
 
 async def close_pool() -> None:
-    """
-    asyncioで非同期に接続を管理するためのPoolを閉じる
-    """
     global _pool
     if _pool is not None:
         await _pool.close()

@@ -22,10 +22,8 @@ def _auth(
     picture: str | None = None,
 ) -> dict:
     """
-    Auth0 が発行するアクセストークンと同じクレーム名で Authorization ヘッダを作る
-
-    渡さなかった項目はトークンに含めない。「欠けている」状態をテストするため、
-    None を値として入れるのではなく、キーごと外す
+    Auth0 のアクセストークンと同じクレーム名で Authorization ヘッダを作る
+    渡さなかった項目はキーごと外す（None を入れると「欠けている」状態にならない）
     """
     claims = {
         "sub": sub,
@@ -38,7 +36,7 @@ def _auth(
 
 
 async def _fetch_user(sub: str):
-    # DBから直接取得
+    # API を通さず DB から読む
     pool = await db.get_pool()
     async with pool.acquire() as conn:
         return await conn.fetchrow("select * from app_user where sub = $1", sub)
@@ -47,7 +45,7 @@ async def _fetch_user(sub: str):
 async def _post_user(
     sub: str, email: str, name: str | None = None, picture: str | None = None
 ):
-    # DBに直接登録する
+    # API を通さず DB に入れる
     pool = await db.get_pool()
     async with pool.acquire() as conn:
         return await conn.fetchrow(
@@ -64,7 +62,6 @@ async def _post_user(
 
 
 async def _count_users() -> int:
-    # DBに存在するテスト用ユーザーの件数を返す
     pool = await db.get_pool()
     async with pool.acquire() as conn:
         return await conn.fetchval(
@@ -74,15 +71,15 @@ async def _count_users() -> int:
 
 @pytest.mark.parametrize("method", ["GET", "PUT"])
 class TestMeAuth:
-    """/me の各メソッドに共通する認証。いずれも current_claims に依存する"""
+    """/me の全メソッドに共通する認証（いずれも current_claims に依存）"""
 
     async def test_トークンが無ければ401(self, client, method):
         res = await client.request(method, "/me")
 
         assert res.status_code == 401
 
-    # HTTPBearer は auto_error=False のため、形式違いは例外ではなく None になる。
-    # その None が 403 や 500 ではなく 401 に繋がることをルート越しに確かめる
+    # HTTPBearer は auto_error=False のため、形式違いは None になる
+    # その None が 403 や 500 でなく 401 になることをルート越しに確かめる
     @pytest.mark.parametrize(
         "authorization",
         [
@@ -114,7 +111,6 @@ class TestMeAuth:
 
 
 class TestGetMe:
-    # 全テストで最初にユーザーを作っておく
     @pytest.fixture(autouse=True)
     async def setup(self):
         await _post_user(SUB, EMAIL, NAME, PICTURE)
@@ -154,7 +150,7 @@ class TestPutMe:
         assert body["name"] == NAME
         assert body["picture"] == PICTURE
 
-        # レスポンスだけでは実際に永続化されたか分からないためDBも確認する
+        # レスポンスだけでは永続化を確認できないため DB も見る
         row = await _fetch_user(SUB)
         assert row is not None
         assert row["email"] == EMAIL
@@ -206,5 +202,5 @@ class TestPutMe:
         )
 
         assert res.status_code == 409
-        # 失敗したのに行が増えていれば、中途半端なユーザーが残ることになる
+        # 失敗時に中途半端なユーザーを残さない
         assert await _count_users() == 1

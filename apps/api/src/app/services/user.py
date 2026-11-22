@@ -7,9 +7,7 @@ from app.repositories import app_user
 
 
 async def get_user(claims: dict) -> dict | None:
-    """
-    subからユーザー情報を取得する
-    """
+    """行が無ければ 404"""
     sub = claims.get("sub")
     if not sub:
         raise HTTPException(status_code=401, detail="Unauthorized")
@@ -25,10 +23,8 @@ async def get_user(claims: dict) -> dict | None:
 
 async def sync_from_claims(claims: dict) -> dict:
     """
-    Claimsからユーザー情報を同期する
-    subが存在しない場合は新規作成、存在する場合は更新する
-
-    claimsのユーザー情報を登録、同期したいときに使用する
+    クレームの内容で app_user を作成・更新する
+    email が別アカウントで使われていれば 409
     """
     sub = claims.get("sub")
     email = claims.get(CLAIM_EMAIL)

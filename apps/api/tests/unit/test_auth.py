@@ -13,17 +13,15 @@ from tests.const import LOCAL_SETTINGS, PROD_SETTINGS
 def _bearer(token: str) -> HTTPAuthorizationCredentials:
     """
     HTTPBearer が Authorization: Bearer <token> を解析した結果
-
-    ヘッダの解析は HTTPBearer が担うため、単体テストでは解析済みの値を直接渡す
+    ヘッダの解析は HTTPBearer の責務のため、単体テストでは解析済みの値を渡す
     """
     return HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
 
 
 def _request(event: dict | None):
     """
-    auth.pyはrequest.scopeしか参照しないため、最小のダミーで足りる
-
-    eventがNoneのときはAPI Gatewayを経由していない状態を表す
+    auth.py は request.scope しか見ないため、最小のダミーで足りる
+    event が None なら API Gateway を経由していない状態
     """
 
     class _DummyRequest:
@@ -41,8 +39,8 @@ def _authorizer_event(claims: dict | None) -> dict:
 
 class TestVerifiedClaimsFromAuthorizer:
     def test_APIGatewayのイベント構造からクレームを取り出せる(self):
-        # requestContext.authorizer.jwt.claims のパスは API Gateway が固定で使う形。
-        # ここを間違えるとローカルでは動いて本番だけ落ちる
+        # requestContext.authorizer.jwt.claims は API Gateway が決めているパス
+        # 間違えるとローカルでは動き、本番だけ落ちる
         event = {
             "version": "2.0",
             "routeKey": "$default",
@@ -60,7 +58,6 @@ class TestVerifiedClaimsFromAuthorizer:
 
         assert claims == {"sub": "google-oauth2|1", "email": "a@b.c"}
 
-    # pytest.mark.parametrizeを使うと、テスト関数の引数に渡す値を複数パターン指定できる
     @pytest.mark.parametrize(
         "event",
         [
@@ -82,7 +79,7 @@ class TestUnverifiedClaimsFromToken:
         monkeypatch.setattr("app.auth.settings", LOCAL_SETTINGS)
 
     def test_署名を検証せずにデコードする(self, make_token):
-        # ローカルには Auth0 の署名を検証する API Gateway が無い。
+        # ローカルには署名を検証する API Gateway が無い
         # alg=none の手作りトークンが通るのは意図した挙動
         token = make_token(sub="google-oauth2|1", email="a@b.c", name="太郎")
 
@@ -90,7 +87,7 @@ class TestUnverifiedClaimsFromToken:
 
         assert claims == {"sub": "google-oauth2|1", "email": "a@b.c", "name": "太郎"}
 
-    # ヘッダの形式（スキーム違い、Bearer の後が空など）は HTTPBearer が None にする。
+    # ヘッダの形式違い（スキーム違い、Bearer の後が空など）は HTTPBearer が None にする
     # その確認はルートを通す統合テストで行う
     @pytest.mark.parametrize(
         "token",
@@ -107,8 +104,7 @@ class TestUnverifiedClaimsFromToken:
         assert excinfo.value.status_code == 401
 
     def test_local以外では未検証の経路が使えない(self, monkeypatch, make_token):
-        # 誰でも偽造できるトークンを受け入れる経路なので、
-        # 環境変数の設定ミスで本番に載る事故を構造的に塞ぐ
+        # 偽造トークンも通る経路のため、設定ミスで本番に載らないようにする
         monkeypatch.setattr("app.auth.settings", PROD_SETTINGS)
         token = make_token(sub="google-oauth2|1", email="a@b.c")
 
@@ -123,10 +119,7 @@ class TestCurrentClaims:
             monkeypatch.setattr("app.auth.settings", PROD_SETTINGS)
 
         async def test_Authorizerの結果がヘッダより優先される(self, make_token):
-            """
-            本番で Authorizer が検証済みクレームを入れているとき、
-            リクエストヘッダの内容は一切参照してはならない。
-            """
+            """Authorizer の検証済みクレームがあれば、ヘッダは参照しない"""
             event = _authorizer_event(
                 claims={"sub": "REAL", "email": "real@example.com"}
             )
@@ -138,8 +131,8 @@ class TestCurrentClaims:
 
         async def test_Authorizerを通っていなければ認証を通さない(self, make_token):
             """
-            aws.event が無い＝API Gateway を経由していない。
-            この経路でヘッダを信じると検証なしで通ってしまう。
+            aws.event が無い＝API Gateway を経由していない
+            ここでヘッダを信じると検証なしで通る
             """
             valid_looking = make_token(sub="google-oauth2|1", email="a@b.c")
 
@@ -147,10 +140,7 @@ class TestCurrentClaims:
                 await current_claims(_request(None), credentials=_bearer(valid_looking))
 
         async def test_クレームが空なら認証を通さない(self, make_token):
-            """
-            Authorizer の設定ミスで claims が空になったとき、
-            ヘッダにフォールバックしてはならない。
-            """
+            """Authorizer の設定ミスで claims が空でも、ヘッダにフォールバックしない"""
             event = _authorizer_event(claims={})
             forged = make_token(sub="FORGED", email="attacker@example.com")
 

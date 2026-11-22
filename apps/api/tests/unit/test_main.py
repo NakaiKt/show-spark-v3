@@ -9,9 +9,7 @@ from app.main import app
 async def client_without_raise():
     """
     想定外の例外をレスポンスとして受け取るクライアント
-
-    Starlette は 500 を返した後に例外を再送出する（サーバーがログに残すため）。
-    既定のままだとテスト内で例外が上がり、返ったレスポンスを確かめられない
+    Starlette は 500 を返した後に例外を再送出するため、既定のままだとレスポンスを確かめられない
     """
     transport = ASGITransport(app=app, raise_app_exceptions=False)
     async with AsyncClient(transport=transport, base_url="http://test") as c:
@@ -59,8 +57,8 @@ class TestOpenApi500:
         ],
     )
     def test_全ルートに500が宣言されている(self, path, method):
-        # 500 はどのルートでも起こりうるため、アプリ全体で宣言している。
-        # FastAPI は未知の引数を黙って受け取るので、引数名の誤りはここでしか気づけない
+        # 500 はどのルートでも起こるため、アプリ全体で宣言している
+        # FastAPI は未知の引数を黙って受け取るため、引数名の誤りはここでしか気づけない
         responses = app.openapi()["paths"][path][method]["responses"]
 
         assert "500" in responses

@@ -13,7 +13,8 @@ app.include_router(me.router)
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
     """
-    想定外の例外を {"detail": ...} の形式で返す
+    想定外の例外も他のエラーと同じ {"detail": ...} の形で返す
+    例外の内容は機密を含みうるため載せない
     """
     return JSONResponse(
         status_code=500,

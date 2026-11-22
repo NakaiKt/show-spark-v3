@@ -1,7 +1,7 @@
 import { LOGIN_PATH, USER_SYNC_FAILED } from "@/lib/auth0";
 
 const MESSAGES: Record<string, string> = {
-  // onCallback の PUT /me が失敗した
+  // onCallback の PUT /me が失敗
   [USER_SYNC_FAILED]:
     "ユーザー情報を登録できませんでした。時間をおいて、もう一度お試しください。",
   // Post-Login Action の api.access.deny('registration_closed')

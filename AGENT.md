@@ -82,7 +82,7 @@ Lambda は1関数にまとめる。HTTP API の `$default` ルートから Mangu
   - `weekday/` — 曜日と時刻の整形。
 - **components/board/**, **detail/** は表示と操作のみ。判断ロジックは features に置く。
 - **components/ui/** は shadcn/ui の生成物。手で直さず、必要ならラッパを作る。
-  - `npx shadcn add` が `cn` の import を `"cn"` と誤って書き、無関係の npm パッケージ `cn` を依存に追加したことがある。追加後は `git diff package.json` を確認し、import を `@/lib/utils` に直す。
+  - `npx shadcn add` は `cn` の import を `"cn"` と誤って書き、無関係の npm パッケージ `cn` を依存に加えることがある。追加後は `git diff package.json` を確認し、import を `@/lib/utils` に直す。
 - **データの取得は、そのデータを使うコンポーネントの中で行う。** ページで取得して props でバケツリレーしない。ページの責務はレイアウト（何をどこに置くか）だけ。
   - 取得する側と表示する側を分ける。同じデータを扱うものは `components/<データ名>/` にまとめる（例: `components/me/`）。
     - `<名前>-section.tsx` — 取得する側。`lib/api/` を呼び、読み込み中（`<Suspense>`）・空・エラー・セッション切れの扱いをここで完結させる。ページは置くだけで使える。
@@ -92,11 +92,15 @@ Lambda は1関数にまとめる。HTTP API の `$default` ルートから Mangu
   - 寸法（アイコンサイズ・文字サイズ・余白）は定数で共有し、スケルトン側で数値を直書きしない。片方だけ変えると、読み込み完了時に表示がガタつく。
   - テキスト行のスケルトンは、本体と同じ文字サイズのクラスを当てて高さを `h-[1lh]` にする。
   - 1つのコンポーネントで「データが無ければスケルトン」と兼ねない。読み込み中とデータ無しの区別が曖昧になる。
-- **lib/api-client.ts** は、生成した型（`packages/api-types`）付きのクライアントを作り、アクセストークンを Authorization ヘッダに載せるだけの薄いラッパ。エンドポイントの知識を持たせない。トークンはリクエストごとにセッションから自動で取得する。
+- **lib/api-client.ts** は、生成した型（`packages/api-types`）付きのクライアントを作り、アクセストークンを Authorization ヘッダに載せるだけの薄いラッパ。エンドポイントの知識を持たせない。トークンはリクエストごとにセッションから自動で取得する。応答が無いときに止まらないよう、タイムアウトを付ける。
+- **トークンの更新は `proxy.ts` で行う。** Server Component では更新したトークンを cookie に保存できないため。更新に失敗したら SDK のログイン（`/api/auth/login`）へ送る。`/auth/login` へ送ると、セッションが残っているためホームへ戻されてループする。
+- SDK の access-token ルートは無効にしている（`enableAccessTokenEndpoint: false`）。有効だとアクセストークンをブラウザに返してしまう。
 - **lib/api/** に API の呼び出しを置く。API のリソースごとに1ファイル（`me.ts` / `seasons.ts` …）。
   - ページ・コンポーネント・`auth0.ts` から `createApiClient` を直接呼ばない。必ず `lib/api/` の関数を経由する。
   - ステータスコードの解釈（404 を `null` にする等）はここで行い、呼び出し側には意味のある戻り値か例外だけを返す。
-  - トークンは扱わない。`createApiClient()` が自動で付ける。セッション切れは `AccessTokenError` として呼び出し側へ伝わるので、取得する側（`*-section.tsx`）でログイン画面へ戻す。
+  - トークンは扱わない。`createApiClient()` が自動で付ける。
+  - 呼び出しは `send()` で包み、失敗は `fromResponse()` で `ApiError` にする（`lib/api/errors.ts`）。種類は `unauthorized`（ログインし直す）・`rejected`（4xx。再試行しても直らない）・`unavailable`（5xx・タイムアウト・通信失敗）。
+  - 取得する側（`*-section.tsx`）は、失敗を `<ApiFailure>` に渡す。`unavailable` だけをエラー境界へ投げて再試行ボタンを出し、それ以外はその場で案内する。本番ではエラー境界にエラーの種類が渡らないため、サーバー側で分ける。
   - 例外はログイン直後の `onCallback` から呼ぶ `syncMe` だけ。まだ cookie にセッションが無く自動取得できないため、`createApiClient({ accessToken })` でトークンを明示する。
   - アクセストークンをブラウザに渡さないため、`server-only` を付けてサーバー側専用にする。
   - レスポンスの型は生成物から取り出して export し、表示側はそれを使う。型を手書きしない。

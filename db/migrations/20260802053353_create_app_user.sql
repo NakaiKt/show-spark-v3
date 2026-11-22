@@ -10,7 +10,8 @@ create table app_user (
   updated_at timestamptz not null default now()  
 );
 
--- 全テーブル共通。update 時に updated_at を現在時刻にする
+-- 全テーブル共通
+-- update 時に updated_at を現在時刻にする
 create function set_updated_at() returns trigger as $$
 begin
   new.updated_at = now();

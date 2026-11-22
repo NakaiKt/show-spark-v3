@@ -17,9 +17,8 @@ CLAIM_PICTURE = f"{CLAIM_NAMESPACE}picture"
 def _verified_claims_from_authorizer(request: Request) -> dict | None:
     """
     API Gateway の JWT Authorizer が検証済みのクレームを取り出す
-
-    署名の検証は AWS 側で完了しているため、この値はそのまま信頼してよい。
-    Authorizer を経由していない場合は None を返す
+    署名は AWS 側で検証済みのため、そのまま信頼してよい
+    Authorizer を経由していなければ None
     """
     event = request.scope.get("aws.event")
 
@@ -38,9 +37,8 @@ def _verified_claims_from_authorizer(request: Request) -> dict | None:
 def _unverified_claims_from_token(token: str | None) -> dict:
     """
     Authorization ヘッダのトークンを署名検証せずにデコードする
-
-    ローカルには検証を行う API Gateway が存在しないための代替経路。
-    誰でも偽造できるトークンを受け入れるため、APP_ENV=local 以外では例外を投げる
+    ローカルには検証する API Gateway が無いための代替経路
+    偽造トークンも通るため、APP_ENV=local 以外では例外にする
     """
     if not settings.is_local:
         raise RuntimeError("未検証の認証経路はAPP_ENV=localでしか使えません")
@@ -59,10 +57,8 @@ async def current_claims(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
 ) -> dict:
     """
-    リクエストから認証情報を取り出す
-
-    Authorizer の検証済みクレームを優先し、取れない場合のみヘッダを見る。
-    順序を入れ替えると、本番で偽造トークンを受け入れる経路ができる
+    Authorizer の検証済みクレームを優先し、無いときだけヘッダを見る
+    順序を入れ替えると、本番で偽造トークンが通る経路ができる
     """
     claims = _verified_claims_from_authorizer(request)
 

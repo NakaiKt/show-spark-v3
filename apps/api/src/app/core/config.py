@@ -4,11 +4,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Settings:
-    """
-    アプリケーションの設定
-
-    環境変数を読み込み、環境地を保持するクラスを提供する
-    """
+    """環境変数から読み込んだ設定"""
 
     app_env: str
     database_url: str
