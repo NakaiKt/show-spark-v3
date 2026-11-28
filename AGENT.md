@@ -84,6 +84,7 @@ Lambda は1関数にまとめる。HTTP API の `$default` ルートから Mangu
   - `weekday/` — 曜日と時刻の整形。
 - **components/board/**, **detail/** は表示と操作のみ。判断ロジックは features に置く。
 - **components/ui/** は shadcn/ui の生成物。手で直さず、必要ならラッパを作る。
+  - `components/ui/` と `lib/utils.ts` は Biome の対象から外している（`biome.json` の `files.includes`）。整形すると、次の `npx shadcn add` で shadcn の書式に戻って差分が出るため。
   - `npx shadcn add` は `cn` の import を `"cn"` と誤って書き、無関係の npm パッケージ `cn` を依存に加えることがある。追加後は `git diff package.json` を確認し、import を `@/lib/utils` に直す。
 - **データの取得は、そのデータを使うコンポーネントの中で行う。** ページで取得して props でバケツリレーしない。ページの責務はレイアウト（何をどこに置くか）だけ。
   - 取得する側と表示する側を分ける。同じデータを扱うものは `components/<データ名>/` にまとめる（例: `components/me/`）。
