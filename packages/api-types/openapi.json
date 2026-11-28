@@ -8,7 +8,7 @@
     "/health": {
       "get": {
         "summary": "Health",
-        "description": "APIとDBの疎通状態を返す\n\nAPIは応答できるがDBに届かない状態を区別するため、\nDBに到達できない場合は200ではなく503を返す",
+        "description": "API と DB の疎通状態を返す\nDB に届かないときは 503 にし、API だけ応答できる状態と区別する",
         "operationId": "health_health_get",
         "responses": {
           "200": {

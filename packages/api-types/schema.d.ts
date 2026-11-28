@@ -13,10 +13,8 @@ export interface paths {
         };
         /**
          * Health
-         * @description APIとDBの疎通状態を返す
-         *
-         *     APIは応答できるがDBに届かない状態を区別するため、
-         *     DBに到達できない場合は200ではなく503を返す
+         * @description API と DB の疎通状態を返す
+         *     DB に届かないときは 503 にし、API だけ応答できる状態と区別する
          */
         get: operations["health_health_get"];
         put?: never;
