@@ -1,4 +1,4 @@
-import { SDK_LOGIN_PATH, HOME_PATH } from "@/lib/auth0";
+import { HOME_PATH, SDK_LOGIN_PATH } from "@/lib/auth/routes";
 
 type Props = { searchParams: Promise<{ returnTo?: string }> };
 

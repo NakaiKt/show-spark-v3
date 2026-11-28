@@ -2,7 +2,7 @@ import { AccessTokenError } from "@auth0/nextjs-auth0/errors";
 import type { SessionData } from "@auth0/nextjs-auth0/types";
 import { NextRequest, NextResponse } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { auth0 } from "@/lib/auth0";
+import { auth0 } from "@/lib/auth/auth0";
 import { proxy } from "@/proxy";
 
 const ORIGIN = "http://localhost:3000";

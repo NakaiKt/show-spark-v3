@@ -1,5 +1,5 @@
-import { buildLogoutReturnTo, SDK_LOGOUT_PATH } from "@/lib/auth0";
 import { Button } from "@/components/ui/button";
+import { buildLogoutReturnTo, SDK_LOGOUT_PATH } from "@/lib/auth/routes";
 
 /**
  * ログアウトは cookie と Auth0 の SSO セッションを消す

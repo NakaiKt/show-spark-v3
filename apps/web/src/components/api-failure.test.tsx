@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { ApiFailure } from "@/components/api-failure";
-import { ApiError } from "@/lib/api/errors";
+import { ApiError } from "@/lib/api-client/errors";
 
 // コンポーネントのテストの見本
 // async の Server Component は Vitest で描画できないため、表示の分岐は同期のコンポーネントに切り出して確かめる

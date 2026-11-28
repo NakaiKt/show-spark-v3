@@ -1,6 +1,7 @@
 import { AccessTokenError } from "@auth0/nextjs-auth0/errors";
 import { type NextRequest, NextResponse } from "next/server";
-import { auth0, HOME_PATH, LOGIN_PATH, SDK_LOGIN_PATH } from "@/lib/auth0";
+import { auth0 } from "@/lib/auth/auth0";
+import { HOME_PATH, LOGIN_PATH, SDK_LOGIN_PATH } from "@/lib/auth/routes";
 
 /** ログイン必須 */
 const PROTECTED_PREFIX = "/apps";

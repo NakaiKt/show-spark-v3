@@ -1,5 +1,5 @@
-import { ApiError } from "@/lib/api/errors";
-import { SDK_LOGIN_PATH } from "@/lib/auth0";
+import { ApiError } from "@/lib/api-client/errors";
+import { SDK_LOGIN_PATH } from "@/lib/auth/routes";
 
 interface ApiFailureProps {
   error: unknown;

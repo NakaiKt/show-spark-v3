@@ -22,7 +22,18 @@
   "linter": {
     "enabled": true,
     "rules": {
-      "recommended": true
+      "recommended": true,
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "@/lib/api-client": "API の呼び出しは lib/api/<リソース>.ts に置く。ページ・コンポーネントから直接呼ぶと、ステータスの解釈が散らばる",
+              "@/lib/api-client/convert": "api-client の内部実装。失敗の型は @/lib/api-client/errors から import する"
+            }
+          }
+        }
+      }
     },
     "domains": {
       "next": "recommended",
@@ -35,5 +46,34 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/lib/api/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@/lib/api-client/convert": "api-client の内部実装。失敗の型は @/lib/api-client/errors から import する"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/lib/api-client/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": "off"
+          }
+        }
+      }
+    }
+  ]
 }

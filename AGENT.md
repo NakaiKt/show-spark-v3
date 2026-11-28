@@ -30,8 +30,10 @@ show-spark-v3/
 │   │   │   │   ├── sort/
 │   │   │   │   ├── sync/
 │   │   │   │   └── weekday/
-│   │   │   ├── lib/             # api-client.ts / auth0.ts
-│   │   │   │   └── api/         # API 呼び出し。リソースごとに1ファイル（me.ts / seasons.ts …）
+│   │   │   ├── lib/
+│   │   │   │   ├── api-client/  # 全 API に共通する通信処理（index.ts）と失敗の型（errors.ts）
+│   │   │   │   ├── api/         # API 呼び出し。リソースごとに1ファイル（me.ts / seasons.ts …）
+│   │   │   │   └── auth/        # パス（routes.ts）・ログイン直後の処理（callback.ts）・SDK の設定（auth0.ts）
 │   │   │   └── styles/fonts/    # 日本語Webフォント（同一オリジン配信）
 │   │   └── e2e/                 # Playwright
 │   │
@@ -92,24 +94,35 @@ Lambda は1関数にまとめる。HTTP API の `$default` ルートから Mangu
   - 寸法（アイコンサイズ・文字サイズ・余白）は定数で共有し、スケルトン側で数値を直書きしない。片方だけ変えると、読み込み完了時に表示がガタつく。
   - テキスト行のスケルトンは、本体と同じ文字サイズのクラスを当てて高さを `h-[1lh]` にする。
   - 1つのコンポーネントで「データが無ければスケルトン」と兼ねない。読み込み中とデータ無しの区別が曖昧になる。
-- **lib/api-client.ts** は、生成した型（`packages/api-types`）付きのクライアントを作り、アクセストークンを Authorization ヘッダに載せるだけの薄いラッパ。エンドポイントの知識を持たせない。トークンはリクエストごとにセッションから自動で取得する。応答が無いときに止まらないよう、タイムアウトを付ける。
+- **lib/api-client/** は、生成した型（`packages/api-types`）付きのクライアントを作る。エンドポイントの知識を持たせない。全 API に共通する処理はここだけに置く。`lib/api/<リソース>.ts` に書くと、書き忘れた API だけ挙動が変わるため。
+  - 外から import してよいのは2つだけ。`@/lib/api-client`（`createApiClient`・`unwrap`）は `lib/api/` からだけ、`@/lib/api-client/errors`（`ApiError`・`isApiError`）はどこからでも。`convert.ts` は内部実装。Biome の `noRestrictedImports` で強制している。
+  - 失敗の型を `errors.ts` に分けているのは、`index.ts` が `auth/auth0.ts` を import して `Auth0Client` を作るため。表示部品が失敗の型を使うだけで SDK を読み込まないようにする。
+  - トークンはリクエストごとにセッションから自動で取得し、Authorization ヘッダに載せる。
+  - 応答が無いときに止まらないよう、タイムアウトを付ける。
+  - 失敗はすべて `ApiError` に変換して投げる。2xx 以外の応答・トークンの取得失敗・タイムアウト・通信失敗が対象。種類は `unauthorized`（ログインし直す）・`rejected`（4xx。再試行しても直らない）・`unavailable`（5xx・タイムアウト・通信失敗）。
+  - 応答の本文は `unwrap()` で取り出す。
+- **lib/auth/** は関心ごとで3つに分ける。
+  - `routes.ts` — パスの定数と URL の組み立て。何にも依存しない。ページ・表示部品はここだけを import する。
+  - `callback.ts` — ログイン直後に `PUT /me` で app_user を作るアプリの処理。
+  - `auth0.ts` — SDK の設定だけ。import すると `Auth0Client` が作られ環境変数を読むため、`auth0` 自体を使う `proxy.ts` などだけが import する。
+  - `auth0.ts` → `callback.ts` → `lib/api/me.ts` → `lib/api-client` → `auth0.ts` の循環 import が1本だけある。ログイン直後の処理が API を呼び、API がログインのセッションを使うため避けられない。互いに関数の中でしか参照しないため成立する。
 - **トークンの更新は `proxy.ts` で行う。** Server Component では更新したトークンを cookie に保存できないため。更新に失敗したら SDK のログイン（`/api/auth/login`）へ送る。`/auth/login` へ送ると、セッションが残っているためホームへ戻されてループする。
 - SDK の access-token ルートは無効にしている（`enableAccessTokenEndpoint: false`）。有効だとアクセストークンをブラウザに返してしまう。
 - **lib/api/** に API の呼び出しを置く。API のリソースごとに1ファイル（`me.ts` / `seasons.ts` …）。
-  - ページ・コンポーネント・`auth0.ts` から `createApiClient` を直接呼ばない。必ず `lib/api/` の関数を経由する。
-  - ステータスコードの解釈（404 を `null` にする等）はここで行い、呼び出し側には意味のある戻り値か例外だけを返す。
-  - トークンは扱わない。`createApiClient()` が自動で付ける。
-  - 呼び出しは `send()` で包み、失敗は `fromResponse()` で `ApiError` にする（`lib/api/errors.ts`）。種類は `unauthorized`（ログインし直す）・`rejected`（4xx。再試行しても直らない）・`unavailable`（5xx・タイムアウト・通信失敗）。
+  - ページ・コンポーネント・`lib/auth/` から `createApiClient` を直接呼ばない。必ず `lib/api/` の関数を経由する。
+  - 書くのはそのリソースだけの意味づけ。呼ぶエンドポイントと、特定のステータスを意味のある戻り値に変える処理（`isApiError(error, 404)` なら `null` 等）だけ。トークン・タイムアウト・失敗の変換は書かない。
   - 取得する側（`*-section.tsx`）は、失敗を `<ApiFailure>` に渡す。`unavailable` だけをエラー境界へ投げて再試行ボタンを出し、それ以外はその場で案内する。本番ではエラー境界にエラーの種類が渡らないため、サーバー側で分ける。
-  - 例外はログイン直後の `onCallback` から呼ぶ `syncMe` だけ。まだ cookie にセッションが無く自動取得できないため、`createApiClient({ accessToken })` でトークンを明示する。
+  - トークンを明示するのは、ログイン直後の `onCallback` から呼ぶ `syncMe` だけ。まだ cookie にセッションが無く自動取得できないため、`createApiClient({ accessToken })` で渡す。
   - アクセストークンをブラウザに渡さないため、`server-only` を付けてサーバー側専用にする。
   - レスポンスの型は生成物から取り出して export し、表示側はそれを使う。型を手書きしない。
-- **テストは対象と同じディレクトリに `<名前>.test.ts(x)` で置く**（Vitest）。見本は `lib/api/me.test.ts`・`proxy.test.ts`・`lib/auth0.test.ts`・`components/api-failure.test.tsx`。
-  - `lib/api/<リソース>.ts` は、`fetch` を `vi.stubGlobal` で、トークン取得を `vi.spyOn(auth0, "getAccessToken")` で差し替える。成功・404 などの意味のある戻り値・401・4xx・5xx・タイムアウト・通信失敗を並べ、`ApiError` の `kind` を確かめる。
+- **テストは対象と同じディレクトリに `<名前>.test.ts(x)` で置く**（Vitest）。見本は `lib/api/me.test.ts`・`proxy.test.ts`・`lib/auth/callback.test.ts`・`components/api-failure.test.tsx`。
+  - 全 API に共通する処理は `lib/api-client/index.test.ts`（トークン・タイムアウト・失敗の変換）と `lib/api-client/convert.test.ts`（失敗の分類）で一度だけ確かめる。
+  - `lib/api/<リソース>.test.ts` には、そのリソースだけの意味づけを書く。呼ぶエンドポイント、成功時の戻り値、意味のある戻り値に変えるステータス（404 を `null` にする等）、それ以外の失敗が投げられること。共通の処理を API ごとに確かめ直さない。
+  - `fetch` は `src/test/stub-fetch.ts` の `stubFetch` で、トークン取得は `vi.spyOn(auth0, "getAccessToken")` で差し替える。
   - 依存するモジュールの結果だけを決めたいときは `vi.mock` でモジュールごと差し替える。
   - `async` の Server Component は Vitest で描画できない。表示の分岐は同期のコンポーネント（`ApiFailure` など）に切り出してテストし、`*-section.tsx` 自体は E2E で確かめる。
   - DOM を使うテストはファイル先頭に `// @vitest-environment jsdom` を書く。既定は `node`。
-  - `server-only` は `vitest.config.mts` で空モジュールに差し替えている。`auth0.ts` は import 時に環境変数を読むため、ダミーの値も同じファイルで渡している。
+  - `server-only` は `vitest.config.mts` で空モジュールに差し替えている。`auth/auth0.ts` を import するテストで SDK が設定不足の警告を出さないよう、ダミーの環境変数も同じファイルで渡している。
 - ソートはクライアント側で行う。ポーリング結果と同じ関数で並べ替えたほうが同期時の整合が取りやすい（30件規模なので性能上の問題はない）。
 
 ---

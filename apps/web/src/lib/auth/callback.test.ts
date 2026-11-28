@@ -5,9 +5,10 @@ import {
 } from "@auth0/nextjs-auth0/errors";
 import type { SessionData } from "@auth0/nextjs-auth0/types";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError } from "@/lib/api/errors";
 import { syncMe } from "@/lib/api/me";
-import { handleCallback, USER_SYNC_FAILED } from "@/lib/auth0";
+import { ApiError } from "@/lib/api-client/errors";
+import { handleCallback } from "@/lib/auth/callback";
+import { USER_SYNC_FAILED } from "@/lib/auth/routes";
 
 // 依存するモジュールを丸ごと差し替える見本
 // API の呼び出し方は me.test.ts で確かめているため、ここでは結果だけを決める

@@ -39,11 +39,11 @@ Auth0 の Application → Settings に登録する。完全一致で照合され
 | --------------------- | ----------------------------------------- |
 | Allowed Callback URLs | `http://localhost:3000/api/auth/callback` |
 | Allowed Logout URLs   | `http://localhost:3000/auth/login`, `http://localhost:3000/auth/error?reason=user_sync_failed` |
-
-2つ目のログアウト URL は、ログイン時のユーザー登録（`PUT /me`）に失敗したとき、セッションを破棄してエラー画面に戻すために使う。クエリ込みの完全一致で照合されるため、そのまま登録する。
 | Allowed Web Origins   | `http://localhost:3000`                   |
 
-SDK のルートは `src/lib/auth0.ts` の `routes` で `/api/auth/*` に設定している。パスを変えたら上の表も合わせる。
+2つ目のログアウト URL は、ログイン時のユーザー登録（`PUT /me`）に失敗したとき、セッションを破棄してエラー画面に戻すために使う。クエリ込みの完全一致で照合されるため、そのまま登録する。
+
+SDK のルートは `src/lib/auth/auth0.ts` の `routes` で `/api/auth/*` に設定している。パスを変えたら上の表も合わせる。
 
 ## 起動
 

@@ -14,8 +14,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.{ts,tsx}"],
-    // auth0.ts は import 時に Auth0Client を作り、環境変数が無いと例外を投げる
-    // 通信はしないため、ダミーの値で足りる
+    // auth/auth0.ts を import するテストで、SDK が設定不足の警告を出さないようにする
+    // 通信はしないため、ダミーの値で足りる。API_BASE_URL は送り先の確認に使う
     env: {
       APP_BASE_URL: "http://localhost:3000",
       AUTH0_DOMAIN: "example.auth0.com",
